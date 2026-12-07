@@ -80,3 +80,11 @@ The site includes a mobile menu, keyboard focus styling, reduced-motion support,
 The homepage initially shows six compact wrestler rows. Show full roster / Show fewer expands or collapses the list. Searching or selecting a division shows all matching wrestlers, including those outside the first six. Each linked row still opens FloWrestling. Coach and tournament-winner cards are unchanged.
 
 In ROSTER, column I (`wins`) and column J (`losses`) hold the current season totals. Update both manually with whole numbers of 0 or greater. For example, wins 12 and losses 3 displays 12–3 with a Season W–L label. Enter 0 in both for 0–0. Blank or incomplete records display a dash; no results are assumed. At the beginning of a new season, reset the two totals manually. Existing roster information remains intact; bios remain stored in the sheet but are omitted from compact rows.
+
+## Family-first layout
+
+The homepage has a weekly schedule, Parent Hub, and Mat Watch. Weekly and season listings both read the existing **SCHEDULE** sheet. The week starts Monday in Central time; on a Sunday with nothing left on the schedule, the panel switches to next week. Dated past events are hidden from the upcoming list without deleting rows. Optional columns: `event_url`, `address`, `map_url`. Without a street address, the map link is labeled “Area map.”
+
+The Gladiators page uses the existing **TOURNAMENT**, **TOURNAMENT_DIVISIONS**, **TOURNAMENT_SPONSORS**, and **TOURNAMENT_WINNERS** tabs. Optional keys in **TOURNAMENT**: `registration_deadline` (ISO 8601 with time zone offset), `registration_deadline_label`, `sessions`, `weigh_ins`, `fees`, and `parking`. Only publish confirmed details. The current 2027 registration cutoff uses its announced Central time if there is no explicit deadline key.
+
+Mat Watch opens the existing live app rather than embedding or duplicating its feed. Publish the root HTML, CSS, scripts, and assets on GitHub Pages as before. Leave `CNAME` and the club's original data source in place.

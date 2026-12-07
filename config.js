@@ -20,7 +20,7 @@ window.SYWC_CONFIG = {
     location: "Stroud, Oklahoma",
     email: "",
     phone: "",
-    facebookUrl: "",
+    facebookUrl: "https://www.facebook.com/people/Stroud-Youth-Wrestling-Club/61565694010246/",
     instagramUrl: ""
   }
 };

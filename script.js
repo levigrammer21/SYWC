@@ -75,36 +75,114 @@ async function loadTab(sheetName) {
 }
 
 function renderAnnouncements(rows) {
-  const items = visibleRows(rows).sort((a, b) => {
+  const items = visibleRows(rows).filter(row => {
+    const url = webLink(first(row,"cta_url","link_url","url"));
+    const eventDate = sheetDateKey(first(row,"date"));
+    return !(/register/i.test(first(row,"cta_label","link_label")) && url.includes("flowrestling.org/") && eventDate && eventDate < weekOf().today);
+  }).sort((a, b) => {
     const pinned = Number(isTrue(first(b, "pin_to_top", "featured"))) - Number(isTrue(first(a, "pin_to_top", "featured")));
     if (pinned) return pinned;
     return (parseGoogleDate(first(b, "date")) || 0) - (parseGoogleDate(first(a, "date")) || 0);
   });
+  const practice = items.find(row => /season practices/i.test(first(row,"title","headline")));
+  if (practice) $("#practice-summary").textContent = first(practice,"message","body","description");
   $("#announcement-list").innerHTML = items.length ? items.map(row => {
     const url = safeLink(first(row, "cta_url", "link_url", "url"));
     return `<article class="announcement ${isTrue(first(row, "pin_to_top", "featured")) ? "featured" : ""}">
       <div class="announcement-date">${escapeHtml(formatDate(first(row, "date")))}</div>
       <div><h3>${escapeHtml(first(row, "title", "headline"))}</h3><p>${escapeHtml(first(row, "message", "body", "description"))}</p></div>
-      ${url ? `<a class="text-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(first(row, "cta_label", "link_label") || "Learn more")} →</a>` : ""}
+      ${url ? `<a class="text-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(first(row, "cta_label", "link_label") || "Learn more")}</a>` : ""}
     </article>`;
   }).join("") : `<p>No announcements have been posted yet.</p>`;
 }
 
+const clubDate = new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"});
+const longWeek = new Intl.DateTimeFormat("en-US",{timeZone:"UTC",month:"short",day:"numeric"});
+const dayLabel = new Intl.DateTimeFormat("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"});
+const civilDay = key => new Date(key+"T12:00:00Z");
+const dateKey = d => d.toISOString().slice(0,10);
+function sheetDateKey(value) {
+  let match, parts;
+  if ((match = value.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/))) parts = [+match[1],+match[2],+match[3]];
+  else if ((match = value.match(/^([0-9]{1,2})[/]([0-9]{1,2})[/]([0-9]{4})$/))) parts = [+match[3],+match[1],+match[2]];
+  else if ((match = value.match(/^Date[(]([0-9]{4}),([0-9]{1,2}),([0-9]{1,2})/))) parts = [+match[1],+match[2]+1,+match[3]];
+  if (!parts) return "";
+  const [y,m,d] = parts, date = new Date(Date.UTC(y,m-1,d,12));
+  return date.getUTCMonth()===m-1 && date.getUTCDate()===d ? dateKey(date) : "";
+}
+function weekOf(now = new Date()) {
+  const parts = Object.fromEntries(clubDate.formatToParts(now).map(x=>[x.type,x.value]));
+  const today = parts.year+"-"+parts.month+"-"+parts.day;
+  const monday = civilDay(today);
+  monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+  const sunday = new Date(+monday+6*864e5);
+  return {today,monday:dateKey(monday),sunday:dateKey(sunday),label:longWeek.format(monday)+"–"+longWeek.format(sunday)};
+}
+let scheduleRows = null;
+let scheduleFilter = "all";
+function scheduleLinks(row,title,location) {
+  const gladiators = /gladiators at the coloss?eum/i.test(title);
+  const official = gladiators ? "arena.html" : webLink(first(row,"event_url","info_url","url","link")) ||
+    (/^ironman classic$/i.test(title)&&sheetDateKey(first(row,"date"))==="2026-12-12" ? "https://www.flowrestling.org/events/2oY7KPxo8KI71wAc/information" : "");
+  const address = first(row,"address","venue_address");
+  const venue = address || location;
+  const map = venue && !/^(tbd|to be announced)$/i.test(venue) ? "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(venue+(/oklahoma|, ok/i.test(venue)?"":", Oklahoma")) : "";
+  const suppliedMap = webLink(first(row,"map_url","directions_url"));
+  const directions = gladiators ? "arena.html#event-info" : suppliedMap || map;
+  return '<div class="event-links">'+
+    (official ? '<a class="line-link" href="'+escapeHtml(official)+'">Event info</a>' : '')+
+    (directions ? '<a class="line-link" href="'+escapeHtml(directions)+'">'+(gladiators||address||suppliedMap?"Directions":"Area map")+'</a>' : '')+'</div>';
+}
+function formatScheduleItem({row,key,type,title},week) {
+  const date = key ? '<time datetime="'+key+'">'+dayLabel.format(civilDay(key))+'</time>' : "Date pending";
+  const time = first(row,"time","start_time") || "Time pending";
+  const location = first(row,"location","venue");
+  return '<article class="'+(week?"week-card":"schedule-item")+'">'+
+    '<div class="schedule-date"><strong>'+date+'</strong><span>'+escapeHtml(time)+'</span></div>'+
+    '<div><span class="schedule-type">'+escapeHtml(type)+'</span><h3>'+escapeHtml(title)+'</h3></div>'+
+    '<div class="schedule-location">'+escapeHtml(location&&!/^tbd$/i.test(location)?location:"Location pending")+scheduleLinks(row,title,location)+'</div></article>';
+}
+function drawSchedule() {
+  const {today,monday,sunday,label} = weekOf();
+  $("#week-range").textContent = label+" · Central time";
+  if (!scheduleRows) return;
+  const future = scheduleRows.filter(item=>!item.key||item.key>=today);
+  let week = future.filter(item=>item.key&&item.key>=monday&&item.key<=sunday);
+  const showNextWeek = !week.length && today === sunday;
+  $("#week-title").textContent = showNextWeek ? "NEXT WEEK" : "THIS WEEK";
+  if (showNextWeek) {
+    const next = weekOf(new Date(+civilDay(today)+864e5));
+    week = future.filter(item=>item.key&&item.key>=next.monday&&item.key<=next.sunday);
+    $("#week-range").textContent = next.label+" · Central time";
+  }
+  const matching = future.filter(item=>scheduleFilter==="all"||item.type.toLowerCase().includes(scheduleFilter));
+  $("#week-list").innerHTML = week.length ? week.map(item=>formatScheduleItem(item,true)).join("") :
+    emptyState("Nothing else posted "+(showNextWeek?"for next week":"for this week"),"Check the season schedule for upcoming dates.");
+  $("#schedule-list").innerHTML = matching.length ? matching.map(item=>formatScheduleItem(item,false)).join("") :
+    emptyState("No upcoming items in this view","Try All upcoming or check back for new dates.");
+}
 function renderSchedule(rows) {
-  const items = visibleRows(rows).sort((a,b) => (parseGoogleDate(first(a,"date")) || Infinity) - (parseGoogleDate(first(b,"date")) || Infinity));
-  $("#schedule-list").innerHTML = items.length ? items.map(row => `<article class="schedule-item">
-    <div class="schedule-date"><strong>${escapeHtml(formatDate(first(row,"date")))}</strong><span>${escapeHtml(first(row,"time","start_time") || "Time to be announced")}</span></div>
-    <div><span class="schedule-type">${escapeHtml(first(row,"type","event_type") || "Event")}</span><h3>${escapeHtml(first(row,"title","event","name"))}</h3></div>
-    <div class="schedule-location">${escapeHtml(first(row,"location","venue") || CONFIG.club.location)}</div>
-  </article>`).join("") : `<p>No upcoming schedule items have been posted.</p>`;
+  scheduleRows = visibleRows(rows).map(row=>({
+    row,key:sheetDateKey(first(row,"date")),type:first(row,"type","event_type")||"Event",title:first(row,"title","event","name")
+  })).filter(item=>item.title).sort((a,b)=>(a.key||"9999").localeCompare(b.key||"9999"));
+  drawSchedule();
 }
 
 function renderFundraisers(rows) {
   const items = visibleRows(rows);
+  const signup = items.find(row=>/signup|sign up|registration/i.test(first(row,"title","name")) && webLink(first(row,"url","link","signup_url","cta_url")));
+  if (signup) {
+    const link = document.createElement("a");
+    link.href = webLink(first(signup,"url","link","signup_url","cta_url"));
+    link.textContent = "Open current club registration";
+    $("#parent-signups").replaceChildren(link);
+    $("#parent-signups").hidden = false;
+  }
   $("#fundraiser-list").innerHTML = items.length ? items.map(row => {
-    const url = safeLink(first(row,"url","link","signup_url","cta_url"));
+    const raw = first(row,"url","link","signup_url","cta_url");
+    const url = safeLink(raw) || (/^images[/][a-z0-9_.-]+$/i.test(raw) ? raw : "");
     const status = first(row,"status") || (url ? "open" : "coming soon");
-    return `<article class="signup-card"><span class="status">${escapeHtml(status.replaceAll("-"," "))}</span><h3>${escapeHtml(first(row,"title","name"))}</h3><p>${escapeHtml(first(row,"description","message","details"))}</p>${url ? `<a class="button" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(first(row,"button_label","cta_label") || "Open details")} ↗</a>` : `<span class="status">Details coming soon</span>`}</article>`;
+    return `<article class="signup-card"><span class="status">${escapeHtml(status.replaceAll("-"," "))}</span><h3>${escapeHtml(first(row,"title","name"))}</h3><p>${escapeHtml(first(row,"description","message","details"))}</p>${url ? `<a class="button" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url.startsWith("images/") ? "View the sponsor flyer" : first(row,"button_label","cta_label") || "Open details")}</a>` : `<span class="status">Details coming soon</span>`}</article>`;
   }).join("") : `<p class="light-empty">No active fundraisers or signup forms.</p>`;
 }
 
@@ -116,7 +194,7 @@ function personCard(row, dark = false, showFlo = false) {
   const floUrl = showFlo ? webLink(first(row,"flo_url","flo_profile","flowrestling_url")) : "";
   const tag = floUrl ? "a" : "article";
   const attributes = floUrl ? `href="${escapeHtml(floUrl)}" target="_blank" rel="noopener noreferrer" data-linked="true" aria-label="${escapeHtml(name)} — FloWrestling profile (opens new tab)"` : "";
-  return `<${tag} class="person-card" ${attributes}>${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(name)}" loading="lazy">` : `<div class="person-placeholder" aria-hidden="true"><img src="images/tiger-logo.png" alt=""></div>`}<div class="person-body"><h3>${escapeHtml(name)}</h3>${detail ? `<p class="person-detail">${escapeHtml(detail)}</p>` : ""}${bio ? `<p>${escapeHtml(bio)}</p>` : ""}${floUrl ? `<span class="flo-profile-link">FloWrestling profile ↗</span>` : showFlo ? `<span class="profile-pending">Profile link coming soon</span>` : ""}</div></${tag}>`;
+  return `<${tag} class="person-card" ${attributes}>${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(name)}" loading="lazy">` : `<div class="person-placeholder" aria-hidden="true"><img src="images/tiger-logo.png" alt=""></div>`}<div class="person-body"><h3>${escapeHtml(name)}</h3>${detail ? `<p class="person-detail">${escapeHtml(detail)}</p>` : ""}${bio ? `<p>${escapeHtml(bio)}</p>` : ""}${floUrl ? `<span class="flo-profile-link">FloWrestling profile</span>` : showFlo ? `<span class="profile-pending">Profile link coming soon</span>` : ""}</div></${tag}>`;
 }
 
 function renderPeople(rows, selector, dark = false, showFlo = false) {
@@ -164,7 +242,7 @@ function rosterRow(row) {
   const valid = value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
   const record = valid(wins) && valid(losses) ? `${Number(wins)}–${Number(losses)}` : '—';
   const tag = link ? 'a' : 'article';
-  return `<${tag} class="roster-row" ${link ? `href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(name)} — FloWrestling profile (opens new tab)"` : ''}><img class="roster-photo ${photo?'':'roster-logo'}" src="${escapeHtml(photo||'images/tiger-logo.png')}" alt="" loading="lazy"><div class="roster-name"><h3>${escapeHtml(name)}</h3>${detail?`<p>${escapeHtml(detail)}</p>`:''}<span class="roster-profile">${link?'FloWrestling ↗':'Profile coming soon'}</span></div><div class="roster-record" aria-label="${record==='—'?'Season record not entered':`${Number(wins)} wins, ${Number(losses)} losses this season`}"><strong>${record}</strong><span>Season W–L</span></div></${tag}>`;
+  return `<${tag} class="roster-row" ${link ? `href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(name)} — FloWrestling profile (opens new tab)"` : ''}><img class="roster-photo ${photo?'':'roster-logo'}" src="${escapeHtml(photo||'images/tiger-logo.png')}" alt="" loading="lazy"><div class="roster-name"><h3>${escapeHtml(name)}</h3>${detail?`<p>${escapeHtml(detail)}</p>`:''}<span class="roster-profile">${link?'FloWrestling':'Profile coming soon'}</span></div><div class="roster-record" aria-label="${record==='—'?'Season record not entered':`${Number(wins)} wins, ${Number(losses)} losses this season`}"><strong>${record}</strong><span>Season W–L</span></div></${tag}>`;
 }
 function renderRoster(rows) {
   roster = visibleRows(rows).filter(row => first(row, 'name','wrestler','full_name'));
@@ -183,7 +261,7 @@ function filterRoster() {
   $('#roster-grid').innerHTML = shown.length ? shown.map(rosterRow).join('') : emptyState(roster.length ? 'No matching wrestlers' : 'The team roster is on its way',roster.length ? 'Try a different name or choose all divisions.' : 'Athlete profiles will appear here as the roster is updated.');
   const toggle = $('#roster-toggle');
   toggle.hidden = filtered || rows.length <= 6;
-  toggle.textContent = rosterExpanded ? 'Show fewer wrestlers ↑' : `Show full roster (${rows.length}) ↓`;
+  toggle.textContent = rosterExpanded ? 'Show fewer wrestlers' : `Show full roster (${rows.length}) ↓`;
   toggle.setAttribute('aria-expanded',String(rosterExpanded));
 }
 let eventSettings = {name:'Gladiators at the Colosseum', date:'2027-01-23',start_time:'',venue:'Stroud Route 66 Colosseum'};
@@ -241,8 +319,14 @@ function applyTournament(rows) {
     $('#event-address').textContent=merged.address||'Stroud, Oklahoma';
     $('#directions-link').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([merged.venue,merged.address||'Stroud Oklahoma'].join(' '));
     $('#event-details').textContent=merged.details||'Registration, entry fees, and weigh-in details will be announced here.';
-    const url=webLink(merged.registration_url);
-    $('#event-registration').innerHTML=url?`<a class="button button-primary" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(merged.registration_label||'Register for tournament')} ↗</a>`:'';
+    const deadline = $('#event-deadline');
+    deadline.textContent = merged.registration_deadline_label || (/^registration closes/i.test(merged.details || '') ? merged.details : '');
+    deadline.hidden = !deadline.textContent;
+    $('#event-arrival').textContent = [merged.sessions && 'Sessions: '+merged.sessions, merged.weigh_ins && 'Weigh-ins: '+merged.weigh_ins, merged.fees && 'Fees: '+merged.fees, merged.parking && 'Parking: '+merged.parking].filter(Boolean).join('\n') || 'Check back for the confirmed session and weigh-in schedule and fees.';
+    const registrationDeadline = Date.parse(merged.registration_deadline || (date === '2027-01-23' ? '2027-01-20T23:59:59-06:00' : ''));
+    const closed = (Number.isFinite(registrationDeadline) && Date.now() > registrationDeadline) || date < weekOf().today;
+    const url=closed ? '' : webLink(merged.registration_url);
+    $('#event-registration').innerHTML=url?`<a class="button button-primary" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(merged.registration_label||'Register for tournament')}</a>`:closed?'<span class="registration-closed">Registration closed</span>':'';
     updateCalendar();
   }
   countdownTick();
@@ -276,6 +360,7 @@ async function runJob([key,render,selector]) {
  try {render(await loadTab(CONFIG.tabs[key]));}
  catch(error){
    console.warn(`Unable to load ${key}`,error);
+   if(key==="schedule" && !scheduleRows) $("#week-list").innerHTML=emptyState("Schedule temporarily unavailable","Try reloading the schedule below.");
    el.innerHTML='<div class="load-error" role="status">This section could not load. Please try again.<button type="button">Retry</button></div>';
    el.querySelector('button').addEventListener('click',()=>{el.innerHTML='<p class="loading">Loading…</p>';runJob([key,render,selector]);});
  }
@@ -295,10 +380,16 @@ document.addEventListener('error',event=>{
 if(document.body.dataset.page==='home'){
  $('#roster-toggle').addEventListener('click',()=>{rosterExpanded=!rosterExpanded;filterRoster();if(!rosterExpanded)$('#roster-toggle').scrollIntoView({block:'nearest'});});
  $('#roster-search').addEventListener('input',filterRoster);$('#roster-division').addEventListener('change',filterRoster);
- const links=[];if(CONFIG.club.email)links.push(`<a href="mailto:${escapeHtml(CONFIG.club.email)}">Email the club ↗</a>`);
- if(webLink(CONFIG.club.facebookUrl))links.push(`<a href="${escapeHtml(webLink(CONFIG.club.facebookUrl))}" target="_blank" rel="noopener">Facebook ↗</a>`);
- $('#contact-links').innerHTML=links.join('');
+ drawSchedule();
+ document.querySelectorAll("[data-schedule-filter]").forEach(button=>button.addEventListener("click",()=>{
+   scheduleFilter=button.dataset.scheduleFilter;
+   document.querySelectorAll("[data-schedule-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+   drawSchedule();
+ }));
+ const links=[];if(CONFIG.club.email)links.push(`<a href="mailto:${escapeHtml(CONFIG.club.email)}">Email the club</a>`);
+ if(webLink(CONFIG.club.facebookUrl))links.push(`<a href="${escapeHtml(webLink(CONFIG.club.facebookUrl))}" target="_blank" rel="noopener">Facebook</a>`);
+ if($('#contact-links')) $('#contact-links').innerHTML=links.join('');
  homeJobs.forEach(runJob);
 }else arenaJobs.forEach(runJob);
-applyTournament([]);setInterval(countdownTick,1000);
+applyTournament([]);if(document.querySelector('.countdown')) setInterval(countdownTick,1000);
 loadTab(CONFIG.tabs.tournament).then(applyTournament).catch(error=>{console.warn('Using announced tournament date',error);document.querySelectorAll('.countdown-note').forEach(el=>el.textContent+=' Live event updates are temporarily unavailable.');});

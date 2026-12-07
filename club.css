@@ -1,0 +1,115 @@
+/* Club redesign. Core roster, gallery and tournament renderers share styles.css. */
+:root{--bg:#080f20;--panel:#101c33;--line:#273761;--blue:#3158eb;--muted:#bac6e0;--white:#f6f8ff}
+body{font-size:1rem}
+.container{width:min(1200px,calc(100% - 72px))}
+.site-header{height:76px;background:#080f20f7}
+.brand img{width:53px;height:53px;mix-blend-mode:screen}
+.brand strong{font-size:1.72rem;letter-spacing:.035em}
+.brand small{font-size:.75rem;letter-spacing:.105em;margin-top:3px}
+.site-nav{gap:24px;font-size:.9rem}
+.site-nav a{min-height:44px;display:inline-flex;align-items:center}
+.site-nav .nav-cta{background:#1c399d;border:1px solid #5373ff;padding:8px 15px}
+.section{padding:clamp(52px,7vw,96px) 0}
+.section-heading{margin-bottom:32px}
+.section-heading>p{font-size:1rem}
+.eyebrow{font-size:.8125rem;letter-spacing:.145em}
+.button{font-size:.9rem;gap:12px;min-height:49px;padding:10px 18px;text-align:center;justify-content:center}
+.button-secondary{color:#f6f8ff;background:#101a31;border-color:#53638a}
+.hero-actions{gap:12px}
+.dream-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 74% 48%,#203c92 0%,#111e42 37%,#080f20 74%)}
+.dream-hero::before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(129deg,transparent 0 98px,#9cafff12 99px,transparent 100px 159px);mask-image:linear-gradient(to right,transparent 2%,black 88%)}
+.dream-hero-inner{min-height:clamp(510px,44vw,640px);position:relative;display:grid;grid-template-columns:1.06fr 1fr;align-items:center;gap:0}
+.dream-copy{padding:55px 0;isolation:isolate;z-index:3}
+.dream-copy h1{font-size:clamp(72px,9.5vw,144px);line-height:.81;letter-spacing:-.025em;font-weight:900;color:#fff;text-shadow:0 4px 34px #06102c}
+.dream-copy h1 em{font-style:normal;color:#87a7ff;white-space:nowrap}
+.dream-copy .hero-description{font-size:1.04rem;max-width:34ch;margin:26px 0 24px}
+.tiger-stage{position:relative;display:grid;place-items:center;height:100%;min-width:0}
+.tiger-stage img{width:min(111%,570px);height:auto;max-width:none;mix-blend-mode:screen;position:relative;z-index:2;filter:drop-shadow(0 18px 18px #0007)}
+.tiger-stage .mat-ring{width:min(76%,430px);height:auto;aspect-ratio:1;box-shadow:0 0 0 34px #486ef118,0 0 0 35px #839dff45,0 0 0 72px #93a9ff10,0 0 0 73px #839dff35;border:1px solid #a5b6ff62}
+.week-section{color:#0d1a38;background:#f2f6ff;padding:48px 0 56px;color-scheme:light}
+.week-section .eyebrow,.week-section .line-link{color:#24469f}
+.week-section .section-heading{align-items:flex-end}
+.week-range{color:#455678;font-weight:600;margin-top:9px}
+.week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.week-card{padding:20px;background:white;border:1px solid #ccd8ef;border-top:4px solid #3158eb;min-width:0;display:grid;gap:16px}
+.week-card h3{font-size:clamp(1.52rem,2.5vw,2rem)}
+.week-card .schedule-type{color:#2547a5}
+.week-card .schedule-date strong{color:#112142;font-size:1.2rem}
+.week-card .schedule-date span,.week-card .schedule-location,.week-section p:not(.eyebrow){color:#465776}
+.week-section .empty-state{background:#fff;border-color:#c8d5ee;color:#112449}
+.line-link{min-height:38px;display:inline-flex;align-items:center;color:#b8c9ff;font-weight:700;font-size:.9rem;text-decoration:underline;text-underline-offset:4px}
+.event-links{display:flex;flex-wrap:wrap;gap:4px 14px}
+.spotlight{display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center}
+.spotlight h2{font-size:clamp(2.8rem,6vw,5.25rem)}
+.spotlight p:not(.eyebrow){max-width:54ch;font-size:1rem;margin-top:9px;color:#e2eaff}
+.spotlight .eyebrow{margin-bottom:8px}
+.mat-section{background:linear-gradient(118deg,#142b8b,#1c3bac 73%,#244ec8);padding:34px 0}
+.mat-symbol{background:#091d63b5;border:1px solid #7f9cff66;border-radius:50%;width:82px;height:82px;padding:10px;display:grid;place-items:center}
+.mat-symbol svg{width:100%;stroke:#bccfff;stroke-width:3}
+.venue-card{min-height:0;height:clamp(330px,47vw,530px);border:1px solid #496190}
+.venue-card img{width:100%;height:100%;object-fit:cover;object-position:50% 53%}
+.venue-overlay strong{font-size:clamp(2.9rem,8vw,6rem);line-height:.91}
+.parent-layout{display:grid;grid-template-columns:.88fr 1.12fr;gap:20px;align-items:start}
+.parent-intro{background:#152549;border:1px solid #47629b;padding:clamp(20px,4vw,40px)}
+.parent-intro h3{font-size:clamp(2rem,3vw,2.7rem)}
+.parent-intro p{margin:10px 0 16px;color:#dae4fd}
+.parent-intro .practice-summary{font-weight:700;color:white}
+.guide-list{border-top:1px solid #314267}
+.guide-list details{border-bottom:1px solid #314267;padding:3px 0}
+.guide-list summary{font-weight:700;font-size:1rem;padding:16px 6px;cursor:pointer}
+.guide-list details p{padding:0 9px 16px 23px}
+.guide-list a{text-decoration:underline;text-underline-offset:4px;color:#b5c7ff}
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+.filter-row button{color:#e1e9ff;background:#111d37;border:1px solid #536790;padding:7px 13px;min-height:44px;font-size:.9rem}
+.filter-row button[aria-pressed=true]{background:#e1e9ff;color:#102457;border-color:#e1e9ff;font-weight:700}
+.schedule-date span,.schedule-type,.schedule-location{font-size:.875rem}
+.site-footer{background:#070e1d}
+.footer-layout a:not(.brand){font-size:.9rem;display:inline-flex;min-height:44px;align-items:center}
+.arena-hero h1{font-size:clamp(66px,10vw,144px)}
+.arena-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
+.deadline{margin:10px 0 0;color:#fff;font-weight:700;max-width:46ch}
+.registration-closed{display:inline-block;background:#17264b;border:1px solid #758bc3;padding:9px 15px;font-weight:700}
+#event-arrival{white-space:pre-line}
+.event-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.arena-nav .container{flex-wrap:wrap}
+@media(max-width:1000px){.site-nav{gap:16px}.brand small{font-size:.7rem}.site-nav a{font-size:.875rem}}
+@media(max-width:820px){
+  .container{width:calc(100% - 40px)}
+  .dream-hero-inner{min-height:480px;grid-template-columns:1.12fr .88fr}
+  .dream-copy h1{font-size:clamp(64px,11vw,90px)}
+  .tiger-stage img{width:120%}
+}
+@media(max-width:680px){
+  html{scroll-padding-top:77px}
+  .site-header{height:65px}
+  .container{width:calc(100% - 32px)}
+  .brand img{width:45px;height:45px}
+  .brand strong{font-size:1.47rem}
+  .menu-button{min-height:44px}
+  .site-nav.open{background:#0b152b}
+  .dream-hero-inner{min-height:0;display:flex;flex-direction:column-reverse;align-items:stretch}
+  .tiger-stage{height:190px;margin-top:12px}
+  .tiger-stage img{width:270px}
+  .tiger-stage .mat-ring{width:170px;box-shadow:0 0 0 21px #839dff19,0 0 0 22px #839dff50,0 0 0 44px #839dff18,0 0 0 45px #839dff37}
+  .dream-copy{padding:12px 0 33px}
+  .dream-copy h1{font-size:clamp(48px,14vw,88px)}
+  .dream-copy .eyebrow{margin-bottom:16px}
+  .dream-copy .hero-description{margin:18px 0 19px}
+  .week-section .section-heading{align-items:flex-start;gap:5px;margin-bottom:14px}
+  .spotlight{grid-template-columns:1fr;gap:14px}
+  .mat-symbol{display:none}
+  .spotlight .button{justify-self:start}
+  .venue-card{height:340px}
+  .parent-layout,.event-info-grid{grid-template-columns:1fr}
+  .arena-hero h1{font-size:clamp(52px,14.8vw,96px)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+@media(max-width:780px){.site-nav{top:100%}}
+.tiger-stage .mat-ring{background:none}
+@media(max-width:410px){
+  .nav-wrap{gap:8px}
+  .nav-wrap .brand{gap:7px;min-width:0;flex-shrink:1}
+  .nav-wrap .brand img{width:37px;height:37px;flex:0 0 37px}
+  .nav-wrap .brand small{font-size:.65rem;letter-spacing:.06em}
+  .menu-button{flex:0 0 auto;padding:6px 10px}
+}
